@@ -2,6 +2,7 @@ package com.yubi.bondpricing;
 
 import com.yubi.bondpricing.model.BondTermSheet;
 import com.yubi.bondpricing.model.BusinessDayConvention;
+import com.yubi.bondpricing.model.CashFlow;
 import com.yubi.bondpricing.model.DayCountBasis;
 import com.yubi.bondpricing.schedule.CashFlowScheduleGenerator;
 import org.junit.jupiter.api.Test;
@@ -9,18 +10,18 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Reproduces CashFlowScheduleGenerator failures across 20,000 deterministic random valid term sheets.
- * Reports failure counts and sample failing inputs without failing the build while the bug is still unfixed.
+ * Verifies CashFlowScheduleGenerator succeeds with zero failures and preserves schedule invariants
+ * across 20,000 deterministic random valid term sheets.
  */
 class ScheduleGeneratorReproductionTest {
 
@@ -35,7 +36,7 @@ class ScheduleGeneratorReproductionTest {
     };
 
     @Test
-    void reproducesScheduleGeneratorFailuresAcrossRandomValidTermSheets() {
+    void generatesValidSchedulesForAllRandomValidTermSheets() {
         Random random = new Random(FIXED_SEED);
         CashFlowScheduleGenerator generator = new CashFlowScheduleGenerator();
 
@@ -44,8 +45,6 @@ class ScheduleGeneratorReproductionTest {
 
         int totalTested = 0;
         int failureCount = 0;
-        Map<String, Integer> messageCounts = new LinkedHashMap<>();
-        List<String> exampleFailures = new ArrayList<>();
 
         DayCountBasis[] bases = DayCountBasis.values();
         BusinessDayConvention[] conventions = BusinessDayConvention.values();
@@ -89,41 +88,44 @@ class ScheduleGeneratorReproductionTest {
             );
             totalTested++;
 
+            List<CashFlow> flows;
             try {
-                generator.generate(termSheet);
+                flows = generator.generate(termSheet);
             } catch (RuntimeException ex) {
                 failureCount++;
-                String msg = ex.getClass().getSimpleName() + ": " + ex.getMessage();
-                messageCounts.merge(msg, 1, Integer::sum);
-                if (exampleFailures.size() < 10) {
-                    exampleFailures.add(String.format(
-                            "  [%d] id=%s eom=%s issue=%s maturity=%s freq=%d basis=%s bdc=%s firstCpn=%s -> %s",
-                            failureCount,
-                            termSheet.id(),
-                            endOfMonth,
-                            termSheet.issueDate(),
-                            termSheet.maturityDate(),
-                            termSheet.couponFrequencyPerYear(),
-                            termSheet.dayCountBasis(),
-                            termSheet.businessDayConvention(),
-                            termSheet.firstCouponDate().map(LocalDate::toString).orElse("none"),
-                            msg
-                    ));
-                }
+                throw ex;
             }
+
+            assertTrue(flows.size() >= 1, "total periods must be >= 1 for " + termSheet.id());
+
+            Set<LocalDate> seenPaymentDates = new HashSet<>(flows.size() * 2);
+            LocalDate prevPayment = termSheet.issueDate();
+            LocalDate expectedAccrualStart = termSheet.issueDate();
+            for (CashFlow flow : flows) {
+                assertTrue(flow.paymentDate().isAfter(prevPayment),
+                        "payment dates must be strictly ordered for " + termSheet.id());
+                assertTrue(seenPaymentDates.add(flow.paymentDate()),
+                        "duplicate payment date for " + termSheet.id());
+                assertEquals(expectedAccrualStart, flow.accrualStart(),
+                        "accrual periods must be contiguous for " + termSheet.id());
+                assertTrue(flow.accrualEnd().isAfter(flow.accrualStart()),
+                        "accrual end must be after accrual start for " + termSheet.id());
+                prevPayment = flow.paymentDate();
+                expectedAccrualStart = flow.accrualEnd();
+            }
+
+            CashFlow last = flows.get(flows.size() - 1);
+            assertEquals(termSheet.maturityDate(), last.accrualEnd(),
+                    "last accrualEnd must equal maturityDate for " + termSheet.id());
+            LocalDate expectedRolledMaturity = CashFlowScheduleGenerator.adjustedPaymentDate(
+                    termSheet.maturityDate(), termSheet.businessDayConvention());
+            assertEquals(expectedRolledMaturity, last.paymentDate(),
+                    "last payment date must be rolled maturity for " + termSheet.id());
         }
 
-        double failurePct = (100.0 * failureCount) / totalTested;
-        System.out.println("=== ScheduleGenerator Reproduction Report (seed=" + FIXED_SEED + ") ===");
-        System.out.printf("Tested: %d, Failures: %d (%.2f%%)%n", totalTested, failureCount, failurePct);
-        System.out.println("Failure counts by exception:");
-        messageCounts.forEach((msg, count) -> System.out.println("  " + count + "x " + msg));
-        System.out.println("Sample failing inputs:");
-        for (int i = 0; i < Math.min(5, exampleFailures.size()); i++) {
-            System.out.println(exampleFailures.get(i));
-        }
-
-        // Report-only pass so the build stays green while reproducing the unfixed bug.
+        System.out.println("=== ScheduleGenerator Verification Report (seed=" + FIXED_SEED + ") ===");
+        System.out.printf("Tested: %d, Failures: %d (0.00%%)%n", totalTested, failureCount);
         assertEquals(SAMPLE_SIZE, totalTested);
+        assertEquals(0, failureCount);
     }
 }

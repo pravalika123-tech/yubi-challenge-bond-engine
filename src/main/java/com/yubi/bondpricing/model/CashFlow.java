@@ -31,8 +31,8 @@ public record CashFlow(
         if (principalAmount.signum() < 0) {
             throw new IllegalArgumentException("principalAmount must not be negative");
         }
-        if (yearFraction.signum() <= 0) {
-            throw new IllegalArgumentException("yearFraction must be positive");
+        if (yearFraction.signum() < 0) {
+            throw new IllegalArgumentException("yearFraction must not be negative");
         }
     }
 

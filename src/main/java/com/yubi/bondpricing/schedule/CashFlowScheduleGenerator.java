@@ -10,32 +10,28 @@ import java.math.MathContext;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 public final class CashFlowScheduleGenerator {
     private static final MathContext MC = MathContext.DECIMAL128;
-    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     public List<CashFlow> generate(BondTermSheet bond) {
         Objects.requireNonNull(bond, "bond");
-        List<LocalDate> nominalDates = buildNominalDates(bond);
+        List<LocalDate> nominalDates = mergeCollidingPaymentDates(buildNominalDates(bond), bond.businessDayConvention());
         List<CashFlow> flows = new ArrayList<>(nominalDates.size());
 
         LocalDate accrualStart = bond.issueDate();
         for (int i = 0; i < nominalDates.size(); i++) {
             LocalDate nominalEnd = nominalDates.get(i);
-            LocalDate paymentDate = adjust(nominalEnd, bond.businessDayConvention());
-            if (paymentDate.isBefore(nominalEnd)) {
-                // Safety: never pay before accrual end. (Should not occur with supported conventions.)
-                paymentDate = nominalEnd;
-            }
+            LocalDate paymentDate = adjustedPaymentDate(nominalEnd, bond.businessDayConvention());
             if (!paymentDate.isAfter(accrualStart)) {
                 throw new IllegalArgumentException("Adjusted payment date must be after accrual start");
             }
             BigDecimal yearFraction = DayCountCalculator.yearFraction(accrualStart, nominalEnd, bond.dayCountBasis());
-            if (yearFraction.signum() <= 0) {
-                throw new IllegalArgumentException("Year fraction must be positive for each coupon period");
+            if (yearFraction.signum() < 0) {
+                throw new IllegalArgumentException("Year fraction must not be negative for each coupon period");
             }
             BigDecimal couponAmount = bond.faceValue()
                     .multiply(bond.couponRate(), MC)
@@ -51,25 +47,52 @@ public final class CashFlowScheduleGenerator {
 
     private List<LocalDate> buildNominalDates(BondTermSheet bond) {
         int monthsPerPeriod = 12 / bond.couponFrequencyPerYear();
-        List<LocalDate> dates = new ArrayList<>();
-
-        LocalDate first = bond.firstCouponDate()
-                .orElseGet(() -> rollForward(bond.issueDate(), monthsPerPeriod, bond.issueDate()));
-        if (!first.isAfter(bond.issueDate()) || !first.isBefore(bond.maturityDate())) {
-            throw new IllegalArgumentException("first coupon date must fall between issue and maturity");
+        if (bond.firstCouponDate().isPresent()) {
+            return buildFromExplicitFirstCoupon(bond, bond.firstCouponDate().get(), monthsPerPeriod);
         }
+        return buildBackwardFromMaturity(bond, monthsPerPeriod);
+    }
+
+    private static List<LocalDate> buildBackwardFromMaturity(BondTermSheet bond, int monthsPerPeriod) {
+        List<LocalDate> backward = new ArrayList<>();
+        LocalDate maturity = bond.maturityDate();
+        backward.add(maturity);
+
+        int periodsFromMaturity = 1;
+        while (true) {
+            LocalDate prev = rollBackward(maturity, periodsFromMaturity * monthsPerPeriod, maturity);
+            periodsFromMaturity++;
+            if (!prev.isAfter(bond.issueDate())) {
+                break;
+            }
+            if (!prev.isBefore(backward.get(backward.size() - 1))) {
+                continue;
+            }
+            backward.add(prev);
+            if (backward.size() > 5000) {
+                throw new IllegalArgumentException("schedule too large");
+            }
+        }
+        Collections.reverse(backward);
+        return backward;
+    }
+
+    private static List<LocalDate> buildFromExplicitFirstCoupon(BondTermSheet bond, LocalDate first, int monthsPerPeriod) {
+        List<LocalDate> dates = new ArrayList<>();
         dates.add(first);
 
-        LocalDate anchor = bond.firstCouponDate().isPresent() ? bond.firstCouponDate().get() : bond.issueDate();
-        int periodsFromAnchor = 1;
+        int periodsFromFirst = 1;
         while (true) {
-            LocalDate next = rollForward(anchor, periodsFromAnchor * monthsPerPeriod, anchor);
-            periodsFromAnchor++;
+            LocalDate next = rollForward(first, periodsFromFirst * monthsPerPeriod, first);
+            periodsFromFirst++;
             if (!next.isAfter(dates.get(dates.size() - 1))) {
                 continue;
             }
             if (next.isBefore(bond.maturityDate())) {
                 dates.add(next);
+                if (dates.size() > 5000) {
+                    throw new IllegalArgumentException("schedule too large");
+                }
                 continue;
             }
             if (!dates.get(dates.size() - 1).equals(bond.maturityDate())) {
@@ -77,14 +100,45 @@ public final class CashFlowScheduleGenerator {
             }
             break;
         }
-        if (dates.size() > 5000) {
-            throw new IllegalArgumentException("schedule too large");
-        }
         return dates;
+    }
+
+    private static List<LocalDate> mergeCollidingPaymentDates(List<LocalDate> nominalDates, BusinessDayConvention convention) {
+        List<LocalDate> mergedDates = new ArrayList<>(nominalDates.size());
+        List<LocalDate> mergedPayments = new ArrayList<>(nominalDates.size());
+        for (LocalDate nominalEnd : nominalDates) {
+            LocalDate paymentDate = adjustedPaymentDate(nominalEnd, convention);
+            while (!mergedPayments.isEmpty() && !paymentDate.isAfter(mergedPayments.get(mergedPayments.size() - 1))) {
+                // Two nominal periods rolled onto the same (or non-increasing) payment date; merge into the later period.
+                mergedDates.remove(mergedDates.size() - 1);
+                mergedPayments.remove(mergedPayments.size() - 1);
+            }
+            mergedDates.add(nominalEnd);
+            mergedPayments.add(paymentDate);
+        }
+        return mergedDates;
+    }
+
+    public static LocalDate adjustedPaymentDate(LocalDate nominalEnd, BusinessDayConvention convention) {
+        LocalDate paymentDate = adjust(nominalEnd, convention);
+        if (paymentDate.isBefore(nominalEnd)) {
+            // Never pay before accrual end.
+            return nominalEnd;
+        }
+        return paymentDate;
     }
 
     private static LocalDate rollForward(LocalDate anchor, int monthsToAdd, LocalDate eomReference) {
         LocalDate base = anchor.plusMonths(monthsToAdd);
+        if (isEndOfMonth(eomReference)) {
+            return base.withDayOfMonth(base.lengthOfMonth());
+        }
+        int dom = Math.min(anchor.getDayOfMonth(), base.lengthOfMonth());
+        return base.withDayOfMonth(dom);
+    }
+
+    private static LocalDate rollBackward(LocalDate anchor, int monthsToSubtract, LocalDate eomReference) {
+        LocalDate base = anchor.minusMonths(monthsToSubtract);
         if (isEndOfMonth(eomReference)) {
             return base.withDayOfMonth(base.lengthOfMonth());
         }
@@ -134,10 +188,14 @@ public final class CashFlowScheduleGenerator {
             throw new IllegalArgumentException("schedule must not be empty");
         }
         LocalDate prevPayment = bond.issueDate();
+        LocalDate expectedAccrualStart = bond.issueDate();
         BigDecimal principalTotal = BigDecimal.ZERO;
         for (CashFlow flow : flows) {
             if (!flow.paymentDate().isAfter(prevPayment)) {
                 throw new IllegalArgumentException("payment dates must be strictly increasing");
+            }
+            if (!flow.accrualStart().equals(expectedAccrualStart)) {
+                throw new IllegalArgumentException("accrual periods must be contiguous");
             }
             if (!flow.accrualEnd().isAfter(flow.accrualStart())) {
                 throw new IllegalArgumentException("accrual periods must be valid");
@@ -147,6 +205,7 @@ public final class CashFlowScheduleGenerator {
             }
             principalTotal = principalTotal.add(flow.principalAmount());
             prevPayment = flow.paymentDate();
+            expectedAccrualStart = flow.accrualEnd();
         }
         if (principalTotal.compareTo(bond.faceValue()) != 0) {
             throw new IllegalArgumentException("principal must be repaid exactly once at maturity");
