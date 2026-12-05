@@ -70,7 +70,7 @@ Benchmark latency metrics are reported per measured iteration (one iteration = a
 mvn test
 ```
 
-Expected: **38/38 tests passing** (7 test classes: unit + invariants + golden reference).
+Expected: **35/35 tests passing** (8 test classes: unit + invariants + golden reference).
 
 The randomized invariant suite uses a fixed seed and **100 random bonds per property by default** (keeps the Docker build fast). For the full sweep:
 
