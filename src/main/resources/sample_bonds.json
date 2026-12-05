@@ -1,0 +1,102 @@
+[
+  {
+    "id": "UST-2Y-ANNUAL",
+    "faceValue": 1000.0,
+    "couponRate": 0.045,
+    "couponFrequencyPerYear": 1,
+    "issueDate": "2024-01-15",
+    "maturityDate": "2026-01-15",
+    "dayCountBasis": "ACT_365_FIXED",
+    "businessDayConvention": "UNADJUSTED",
+    "endOfMonth": false,
+    "firstCouponDate": null,
+    "settlementDate": "2024-01-15",
+    "marketYield": 0.0475,
+    "demandSpec": {
+      "baselineDemandUnits": 10000,
+      "elasticity": -0.45,
+      "minDemandMultiplier": 0.0,
+      "maxDemandMultiplier": 5.0
+    }
+  },
+  {
+    "id": "CORP-5Y-SEMI-ACT360",
+    "faceValue": 1000.0,
+    "couponRate": 0.055,
+    "couponFrequencyPerYear": 2,
+    "issueDate": "2024-03-31",
+    "maturityDate": "2029-03-31",
+    "dayCountBasis": "ACT_360",
+    "businessDayConvention": "FOLLOWING",
+    "endOfMonth": true,
+    "firstCouponDate": null,
+    "settlementDate": "2024-06-30",
+    "marketYield": 0.052,
+    "demandSpec": {
+      "baselineDemandUnits": 5000,
+      "elasticity": -0.6,
+      "minDemandMultiplier": 0.0,
+      "maxDemandMultiplier": 4.0
+    }
+  },
+  {
+    "id": "MUNI-7Y-QUARTERLY-30_360",
+    "faceValue": 5000.0,
+    "couponRate": 0.04,
+    "couponFrequencyPerYear": 4,
+    "issueDate": "2023-02-28",
+    "maturityDate": "2030-02-28",
+    "dayCountBasis": "THIRTY_360_US",
+    "businessDayConvention": "MODIFIED_FOLLOWING",
+    "endOfMonth": true,
+    "firstCouponDate": null,
+    "settlementDate": "2024-05-15",
+    "marketYield": 0.041,
+    "demandSpec": {
+      "baselineDemandUnits": 2000,
+      "elasticity": -0.35,
+      "minDemandMultiplier": 0.1,
+      "maxDemandMultiplier": 3.0
+    }
+  },
+  {
+    "id": "GILT-10Y-SEMI-ACTACT",
+    "faceValue": 100.0,
+    "couponRate": 0.0375,
+    "couponFrequencyPerYear": 2,
+    "issueDate": "2022-07-01",
+    "maturityDate": "2032-07-01",
+    "dayCountBasis": "ACT_ACT_ISDA",
+    "businessDayConvention": "PRECEDING",
+    "endOfMonth": false,
+    "firstCouponDate": null,
+    "settlementDate": "2024-07-01",
+    "marketYield": 0.039,
+    "demandSpec": {
+      "baselineDemandUnits": 25000,
+      "elasticity": -0.5,
+      "minDemandMultiplier": 0.0,
+      "maxDemandMultiplier": 5.0
+    }
+  },
+  {
+    "id": "CORP-3Y-SEMI-STUB",
+    "faceValue": 1000.0,
+    "couponRate": 0.06,
+    "couponFrequencyPerYear": 2,
+    "issueDate": "2024-01-15",
+    "maturityDate": "2027-01-15",
+    "dayCountBasis": "ACT_365_FIXED",
+    "businessDayConvention": "MODIFIED_FOLLOWING",
+    "endOfMonth": false,
+    "firstCouponDate": "2024-04-15",
+    "settlementDate": "2024-02-15",
+    "marketYield": 0.058,
+    "demandSpec": {
+      "baselineDemandUnits": 3000,
+      "elasticity": -0.8,
+      "minDemandMultiplier": 0.0,
+      "maxDemandMultiplier": 6.0
+    }
+  }
+]
