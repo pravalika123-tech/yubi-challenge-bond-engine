@@ -2,7 +2,7 @@ Submission Header: Problem 1 - High-Precision Bond Pricing Engine
 Candidate Name: Attipatla Pravalika
 Institution & Roll Identifier: VIT-AP University | 23BCE7939
 GitHub Repository Link: https://github.com/pravalika123-tech/yubi-challenge-bond-engine
-Target Commit Hash: [Exact 7-to-40 character SHA]
+Target Commit Hash: 3acda8d17207d366f00ae3f0bf2645def053fbd4
 
 ## 1. Problem Definition
 Build a deterministic bond pricing engine that converts term sheets and market inputs into reproducible cash flows, clean/dirty prices, yield, and risk metrics with explicit conventions. The solution must also support a bounded simulated demand-elasticity scenario and report measured performance without fabricated numbers.
