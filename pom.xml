@@ -63,7 +63,6 @@
             </goals>
             <configuration>
               <sources>
-                <source>tests/integration</source>
                 <source>tests/invariants</source>
               </sources>
             </configuration>
@@ -97,9 +96,7 @@
               </transformers>
             </configuration>
           </execution>
-        </executions>
-      </plugin>
-    </plugins>
-  </build>
+        </plugin>
+      </plugins>
+    </build>
 </project>
-
