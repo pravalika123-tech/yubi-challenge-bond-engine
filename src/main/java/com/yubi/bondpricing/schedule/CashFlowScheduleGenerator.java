@@ -60,7 +60,7 @@ public final class CashFlowScheduleGenerator {
 
         int periodsFromMaturity = 1;
         while (true) {
-            LocalDate prev = rollBackward(maturity, periodsFromMaturity * monthsPerPeriod, maturity);
+            LocalDate prev = rollBackward(maturity, periodsFromMaturity * monthsPerPeriod, bond.endOfMonth());
             periodsFromMaturity++;
             if (!prev.isAfter(bond.issueDate())) {
                 break;
@@ -83,7 +83,7 @@ public final class CashFlowScheduleGenerator {
 
         int periodsFromFirst = 1;
         while (true) {
-            LocalDate next = rollForward(first, periodsFromFirst * monthsPerPeriod, first);
+            LocalDate next = rollForward(first, periodsFromFirst * monthsPerPeriod, bond.endOfMonth());
             periodsFromFirst++;
             if (!next.isAfter(dates.get(dates.size() - 1))) {
                 continue;
@@ -128,26 +128,22 @@ public final class CashFlowScheduleGenerator {
         return paymentDate;
     }
 
-    private static LocalDate rollForward(LocalDate anchor, int monthsToAdd, LocalDate eomReference) {
+    private static LocalDate rollForward(LocalDate anchor, int monthsToAdd, boolean endOfMonth) {
         LocalDate base = anchor.plusMonths(monthsToAdd);
-        if (isEndOfMonth(eomReference)) {
+        if (endOfMonth) {
             return base.withDayOfMonth(base.lengthOfMonth());
         }
         int dom = Math.min(anchor.getDayOfMonth(), base.lengthOfMonth());
         return base.withDayOfMonth(dom);
     }
 
-    private static LocalDate rollBackward(LocalDate anchor, int monthsToSubtract, LocalDate eomReference) {
+    private static LocalDate rollBackward(LocalDate anchor, int monthsToSubtract, boolean endOfMonth) {
         LocalDate base = anchor.minusMonths(monthsToSubtract);
-        if (isEndOfMonth(eomReference)) {
+        if (endOfMonth) {
             return base.withDayOfMonth(base.lengthOfMonth());
         }
         int dom = Math.min(anchor.getDayOfMonth(), base.lengthOfMonth());
         return base.withDayOfMonth(dom);
-    }
-
-    private static boolean isEndOfMonth(LocalDate date) {
-        return date.getDayOfMonth() == date.lengthOfMonth();
     }
 
     private static LocalDate adjust(LocalDate date, BusinessDayConvention convention) {

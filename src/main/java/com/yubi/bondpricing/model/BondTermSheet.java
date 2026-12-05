@@ -15,7 +15,8 @@ public record BondTermSheet(
         LocalDate maturityDate,
         DayCountBasis dayCountBasis,
         BusinessDayConvention businessDayConvention,
-        Optional<LocalDate> firstCouponDate
+        Optional<LocalDate> firstCouponDate,
+        boolean endOfMonth
 ) {
     private static final Set<Integer> SUPPORTED_FREQUENCIES = Set.of(1, 2, 4, 12);
 
@@ -61,8 +62,43 @@ public record BondTermSheet(
                          LocalDate maturityDate,
                          DayCountBasis dayCountBasis,
                          BusinessDayConvention businessDayConvention,
+                         Optional<LocalDate> firstCouponDate) {
+        this(id, faceValue, couponRate, couponFrequencyPerYear, issueDate, maturityDate,
+                dayCountBasis, businessDayConvention, firstCouponDate,
+                inferEndOfMonth(maturityDate, firstCouponDate));
+    }
+
+    public BondTermSheet(String id,
+                         BigDecimal faceValue,
+                         BigDecimal couponRate,
+                         int couponFrequencyPerYear,
+                         LocalDate issueDate,
+                         LocalDate maturityDate,
+                         DayCountBasis dayCountBasis,
+                         BusinessDayConvention businessDayConvention,
                          LocalDate firstCouponDate) {
         this(id, faceValue, couponRate, couponFrequencyPerYear, issueDate, maturityDate,
                 dayCountBasis, businessDayConvention, Optional.ofNullable(firstCouponDate));
+    }
+
+    public BondTermSheet(String id,
+                         BigDecimal faceValue,
+                         BigDecimal couponRate,
+                         int couponFrequencyPerYear,
+                         LocalDate issueDate,
+                         LocalDate maturityDate,
+                         DayCountBasis dayCountBasis,
+                         BusinessDayConvention businessDayConvention,
+                         LocalDate firstCouponDate,
+                         boolean endOfMonth) {
+        this(id, faceValue, couponRate, couponFrequencyPerYear, issueDate, maturityDate,
+                dayCountBasis, businessDayConvention, Optional.ofNullable(firstCouponDate), endOfMonth);
+    }
+
+    private static boolean inferEndOfMonth(LocalDate maturityDate, Optional<LocalDate> firstCouponDate) {
+        LocalDate anchor = (firstCouponDate != null && firstCouponDate.isPresent())
+                ? firstCouponDate.get()
+                : maturityDate;
+        return anchor != null && anchor.getDayOfMonth() == anchor.lengthOfMonth();
     }
 }

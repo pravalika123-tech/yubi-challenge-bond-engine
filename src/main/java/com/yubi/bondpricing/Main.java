@@ -173,7 +173,10 @@ public final class Main {
         public RawDemandSpec demandSpec;
 
         BondInput toBondInput() {
-            // endOfMonth is carried in the input for realism; schedule generator uses EOM alignment based on anchor dates.
+            LocalDate anchor = firstCouponDate != null ? firstCouponDate : maturityDate;
+            boolean eom = endOfMonth != null
+                    ? endOfMonth
+                    : (anchor != null && anchor.getDayOfMonth() == anchor.lengthOfMonth());
             BondTermSheet bond = new BondTermSheet(
                     id,
                     faceValue,
@@ -183,7 +186,8 @@ public final class Main {
                     maturityDate,
                     dayCountBasis,
                     businessDayConvention,
-                    firstCouponDate
+                    firstCouponDate,
+                    eom
             );
             DemandElasticitySpec spec = new DemandElasticitySpec(
                     demandSpec.baselineDemandUnits,

@@ -34,11 +34,14 @@ public final class HighPrecisionMath {
     /**
      * Computes {@code base^exponent} with DECIMAL128 arithmetic.
      *
-     * <p>Supports zero, positive, negative, integer, and fractional exponents. For fractional
-     * exponents the exponent is represented exactly as a reduced rational {@code p/q} (from the
-     * BigDecimal unscaled value and scale), the integer power {@code base^p} is computed by
-     * exponentiation-by-squaring, and the {@code q}-th root is computed via a double-seed
-     * Newton-Raphson refinement in DECIMAL128.</p>
+     * <p>Supports zero, positive, negative, integer, and fractional exponents. Non-zero
+     * exponents are split into an integer part and a non-negative fractional part in {@code [0, 1)}:
+     * the integer power is computed by binary exponentiation-by-squaring, and any non-zero
+     * fractional part is evaluated via an 80-bit dyadic expansion ({@code sum_{k=1}^{80} bit_k * 2^-k})
+     * multiplying successive square roots {@code base^(1/2^k)} computed with DECIMAL128
+     * Newton-Raphson refinement (residual below {@code 2^-80} is omitted). Negative exponents take
+     * the DECIMAL128 reciprocal of the positive-exponent magnitude, and negative bases with odd
+     * integer exponents preserve their negative sign.</p>
      *
      * @param base     base value (must be &gt; 0 for fractional exponents; may be zero for
      *                 positive exponents; negative bases are supported only for integer exponents)

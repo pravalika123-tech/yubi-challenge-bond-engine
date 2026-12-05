@@ -1,16 +1,22 @@
 package com.yubi.bondpricing;
 
 import com.yubi.bondpricing.convention.DayCountCalculator;
+import com.yubi.bondpricing.model.BondInput;
 import com.yubi.bondpricing.model.BondTermSheet;
 import com.yubi.bondpricing.model.BusinessDayConvention;
 import com.yubi.bondpricing.model.CashFlow;
 import com.yubi.bondpricing.model.DayCountBasis;
 import com.yubi.bondpricing.schedule.CashFlowScheduleGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -125,5 +131,104 @@ class DayCountAndScheduleTest {
                 "BAD", new BigDecimal("-1"), new BigDecimal("0.05"), 2,
                 LocalDate.of(2024, 1, 1), LocalDate.of(2025, 1, 1),
                 DayCountBasis.ACT_365_FIXED, BusinessDayConvention.UNADJUSTED, (LocalDate) null));
+    }
+
+    @Test
+    void endOfMonthFlagControlsScheduleAlignment() {
+        BondTermSheet eomTrue = new BondTermSheet(
+                "EOM-TRUE",
+                new BigDecimal("1000"),
+                new BigDecimal("0.05"),
+                2,
+                LocalDate.of(2024, 2, 29),
+                LocalDate.of(2026, 2, 28),
+                DayCountBasis.ACT_365_FIXED,
+                BusinessDayConvention.UNADJUSTED,
+                Optional.empty(),
+                true);
+        BondTermSheet eomFalse = new BondTermSheet(
+                "EOM-FALSE",
+                new BigDecimal("1000"),
+                new BigDecimal("0.05"),
+                2,
+                LocalDate.of(2024, 2, 29),
+                LocalDate.of(2026, 2, 28),
+                DayCountBasis.ACT_365_FIXED,
+                BusinessDayConvention.UNADJUSTED,
+                Optional.empty(),
+                false);
+
+        CashFlowScheduleGenerator generator = new CashFlowScheduleGenerator();
+        List<LocalDate> trueDates = generator.generate(eomTrue).stream().map(CashFlow::paymentDate).toList();
+        List<LocalDate> falseDates = generator.generate(eomFalse).stream().map(CashFlow::paymentDate).toList();
+
+        assertEquals(List.of(
+                LocalDate.of(2024, 8, 31),
+                LocalDate.of(2025, 2, 28),
+                LocalDate.of(2025, 8, 31),
+                LocalDate.of(2026, 2, 28)), trueDates);
+        assertEquals(List.of(
+                LocalDate.of(2024, 8, 28),
+                LocalDate.of(2025, 2, 28),
+                LocalDate.of(2025, 8, 28),
+                LocalDate.of(2026, 2, 28)), falseDates);
+    }
+
+    @Test
+    void jsonEndOfMonthControlsLoadedBondSchedule(@TempDir Path tempDir) throws IOException {
+        Path jsonFile = tempDir.resolve("eom_test.json");
+        Files.writeString(jsonFile, """
+                [
+                  {
+                    "id": "JSON-EOM-TRUE",
+                    "faceValue": 1000.0,
+                    "couponRate": 0.05,
+                    "couponFrequencyPerYear": 2,
+                    "issueDate": "2024-02-29",
+                    "maturityDate": "2026-02-28",
+                    "dayCountBasis": "ACT_365_FIXED",
+                    "businessDayConvention": "UNADJUSTED",
+                    "endOfMonth": true,
+                    "firstCouponDate": null,
+                    "settlementDate": "2024-02-29",
+                    "marketYield": 0.05,
+                    "demandSpec": {
+                      "baselineDemandUnits": 1000,
+                      "elasticity": -0.5,
+                      "minDemandMultiplier": 0.0,
+                      "maxDemandMultiplier": 5.0
+                    }
+                  },
+                  {
+                    "id": "JSON-EOM-FALSE",
+                    "faceValue": 1000.0,
+                    "couponRate": 0.05,
+                    "couponFrequencyPerYear": 2,
+                    "issueDate": "2024-02-29",
+                    "maturityDate": "2026-02-28",
+                    "dayCountBasis": "ACT_365_FIXED",
+                    "businessDayConvention": "UNADJUSTED",
+                    "endOfMonth": false,
+                    "firstCouponDate": null,
+                    "settlementDate": "2024-02-29",
+                    "marketYield": 0.05,
+                    "demandSpec": {
+                      "baselineDemandUnits": 1000,
+                      "elasticity": -0.5,
+                      "minDemandMultiplier": 0.0,
+                      "maxDemandMultiplier": 5.0
+                    }
+                  }
+                ]
+                """);
+
+        List<BondInput> inputs = Main.loadInputs(jsonFile.toString());
+        assertEquals(2, inputs.size());
+        assertTrue(inputs.get(0).bond().endOfMonth());
+        assertFalse(inputs.get(1).bond().endOfMonth());
+
+        CashFlowScheduleGenerator generator = new CashFlowScheduleGenerator();
+        assertEquals(LocalDate.of(2024, 8, 31), generator.generate(inputs.get(0).bond()).get(0).paymentDate());
+        assertEquals(LocalDate.of(2024, 8, 28), generator.generate(inputs.get(1).bond()).get(0).paymentDate());
     }
 }
