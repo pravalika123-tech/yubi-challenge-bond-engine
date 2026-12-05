@@ -14,7 +14,7 @@ Build a deterministic bond pricing engine that converts term sheets and market i
 - Decision trade-off & rationale: chose DECIMAL128 `BigDecimal` + deterministic solvers over floating-point speed for auditability and reproducible financial math.
 
 ## 3. User Interface Design
-A CLI (`Main.java`) accepts `--input <path>` and `--benchmark <iterations>`. Output is structured text: per-bond clean/dirty price, accrued interest, YTM, modified duration, DV01, convexity, shocked clean price, simulated demand delta/units/clamp flag, then benchmark report. Default `make run` uses `--benchmark 50`.
+A CLI (`Main.java`) accepts `--input <path>` and `--benchmark <iterations>`. Output is structured text: per-bond clean/dirty price, accrued interest, YTM, modified duration, DV01, convexity, shocked clean price, simulated demand delta/units/clamp flag, then benchmark report. Default `make run` builds and runs the Docker image (`--benchmark 5`); `make bench` runs the longer local benchmark (`--benchmark 50`).
 
 ## 4. System Architecture & Technical Approach
 - Domain formulation: discount cash flows by day-count year fractions; solve YTM where `PV(y)=dirty price`; compute DV01/convexity by finite differences; demand as `Ed*(dP/P)` with clamping.

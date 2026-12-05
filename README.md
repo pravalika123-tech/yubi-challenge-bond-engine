@@ -47,7 +47,13 @@ yubi-challenge-bond-engine/
 make run
 ```
 
-This builds/runs the shaded JAR end-to-end on sample data (`--benchmark 50`). Measured on this environment: **~58.26s** for the default JAR run (`--benchmark 50`, Java 17.0.19, 12 processors).
+This builds the Docker image (`yubi-bond-engine`, running all tests during build) and runs the engine end-to-end on sample data (`--benchmark 5`).
+
+For the longer local benchmark (`--benchmark 50` by default):
+
+```bash
+make bench
+```
 
 ## Tests
 
@@ -57,17 +63,17 @@ mvn test
 
 Expected: **21/21 tests passing** (unit + invariants).
 
-## Docker (once Docker Desktop daemon is running)
+## Docker
 
 ```bash
-docker build -t yubi-bond-pricing-engine .
-docker run --rm yubi-bond-pricing-engine
+docker build -t yubi-bond-engine .
+docker run --rm yubi-bond-engine
 # or
 make docker-build
 make docker-run
 ```
 
-The image runs tests during build and defaults to `--input /app/tests/test-data/sample_bonds.json --benchmark 50`.
+The image runs tests during build and defaults to `--input /app/tests/test-data/sample_bonds.json --benchmark 5`.
 
 ## Demand Model Note
 
