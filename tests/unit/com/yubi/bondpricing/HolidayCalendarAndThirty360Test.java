@@ -12,11 +12,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
+import java.math.RoundingMode;
 
 class HolidayCalendarAndThirty360Test {
-    private static int days30(LocalDate start, LocalDate end) {
+        private static int days30(LocalDate start, LocalDate end) {
         return DayCountCalculator.yearFraction(start, end, DayCountBasis.THIRTY_360_US)
-                .multiply(BigDecimal.valueOf(360)).intValueExact();
+                .multiply(BigDecimal.valueOf(360))
+                .setScale(0, RoundingMode.HALF_UP)
+                .intValueExact();
     }
 
     @Test
