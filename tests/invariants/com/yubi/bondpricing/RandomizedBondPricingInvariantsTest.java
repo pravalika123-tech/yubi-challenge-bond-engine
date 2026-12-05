@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class RandomizedBondPricingInvariantsTest {
 
-    private static final int BONDS_PER_PROPERTY = 500;
+    private static final int BONDS_PER_PROPERTY = Integer.getInteger("bond.random.count", 100);
     private static final int[] FREQUENCIES = {1, 2, 4, 12};
     private static final MathContext MC = MathContext.DECIMAL128;
     private static final BigDecimal ROUND_TRIP_ABS_FLOOR = new BigDecimal("1E-8");

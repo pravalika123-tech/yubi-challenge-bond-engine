@@ -1,6 +1,5 @@
 package com.yubi.bondpricing;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.yubi.bondpricing.benchmark.BenchmarkReport;
@@ -13,7 +12,6 @@ import com.yubi.bondpricing.model.BondTermSheet;
 import com.yubi.bondpricing.model.BusinessDayConvention;
 import com.yubi.bondpricing.model.DayCountBasis;
 import com.yubi.bondpricing.schedule.CashFlowScheduleGenerator;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -23,39 +21,28 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public final class Main {
-
     private static final String DEFAULT_INPUT = "tests/test-data/sample_bonds.json";
     private static final int DEFAULT_BENCHMARK_ITERATIONS = 50;
     private static final int DEFAULT_WARMUP = 50;
 
-    private Main() {
-    }
+    private Main() {}
 
     public static void main(String[] args) throws Exception {
         Args parsed = Args.parse(args);
         List<BondInput> inputs = loadInputs(parsed.inputPath());
-
         CashFlowScheduleGenerator scheduleGenerator = new CashFlowScheduleGenerator();
         DeterministicBondEngine engine = new DeterministicBondEngine();
         PriceElasticityEngine elasticityEngine = new PriceElasticityEngine();
         BenchmarkRunner runner = new BenchmarkRunner(engine, scheduleGenerator, elasticityEngine);
-
         System.out.println("=== Yubi Bond Pricing Engine ===");
         System.out.println("Input: " + parsed.inputPath());
         System.out.println("Bonds loaded: " + inputs.size());
         System.out.println();
-
-        for (BondInput input : inputs) {
-            BenchmarkRunner.EvaluationResult result = runner.evaluateOne(input);
-            printBondResult(result);
-        }
-
-        int warmup = Math.min(DEFAULT_WARMUP, Math.max(50, parsed.benchmarkIterations() / 10));
-        BenchmarkReport report = runner.run(inputs, warmup, parsed.benchmarkIterations());
-        printBenchmarkReport(report);
+        for (BondInput input : inputs) printBondResult(runner.evaluateOne(input));
+        int warmup = Math.max(DEFAULT_WARMUP, parsed.benchmarkIterations() / 10);
+        printBenchmarkReport(runner.run(inputs, warmup, parsed.benchmarkIterations()));
     }
 
     private static void printBondResult(BenchmarkRunner.EvaluationResult r) {
@@ -95,36 +82,24 @@ public final class Main {
         System.out.println("  baselineAssumptions=" + r.baselineAssumptions());
     }
 
-    private static String scale(BigDecimal value) {
-        return scale(value, 6);
-    }
-
-    private static String scale(BigDecimal value, int scale) {
-        return value.setScale(scale, RoundingMode.HALF_UP).toPlainString();
-    }
+    private static String scale(BigDecimal value) { return scale(value, 6); }
+    private static String scale(BigDecimal value, int scale) { return value.setScale(scale, RoundingMode.HALF_UP).toPlainString(); }
 
     static List<BondInput> loadInputs(String inputPath) throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
-
         RawBond[] raws;
         Path path = Path.of(inputPath);
         if (Files.exists(path)) {
             raws = mapper.readValue(path.toFile(), RawBond[].class);
         } else {
-            // Fallback to classpath resource for packaged runs.
             try (InputStream is = Main.class.getResourceAsStream("/sample_bonds.json")) {
-                if (is == null) {
-                    throw new IOException("Input file not found: " + inputPath + " (and no bundled /sample_bonds.json)");
-                }
+                if (is == null) throw new IOException("Input file not found: " + inputPath + " (and no bundled /sample_bonds.json)");
                 raws = mapper.readValue(is, RawBond[].class);
             }
         }
-
         List<BondInput> inputs = new ArrayList<>(raws.length);
-        for (RawBond raw : raws) {
-            inputs.add(raw.toBondInput());
-        }
+        for (RawBond raw : raws) inputs.add(raw.toBondInput());
         return inputs;
     }
 
@@ -154,9 +129,6 @@ public final class Main {
         }
     }
 
-    /**
-     * JSON-mappable raw input. Kept separate from domain records so validation stays in the domain layer.
-     */
     static final class RawBond {
         public String id;
         public BigDecimal faceValue;
@@ -174,27 +146,11 @@ public final class Main {
 
         BondInput toBondInput() {
             LocalDate anchor = firstCouponDate != null ? firstCouponDate : maturityDate;
-            boolean eom = endOfMonth != null
-                    ? endOfMonth
-                    : (anchor != null && anchor.getDayOfMonth() == anchor.lengthOfMonth());
-            BondTermSheet bond = new BondTermSheet(
-                    id,
-                    faceValue,
-                    couponRate,
-                    couponFrequencyPerYear,
-                    issueDate,
-                    maturityDate,
-                    dayCountBasis,
-                    businessDayConvention,
-                    firstCouponDate,
-                    eom
-            );
-            DemandElasticitySpec spec = new DemandElasticitySpec(
-                    demandSpec.baselineDemandUnits,
-                    demandSpec.elasticity,
-                    demandSpec.minDemandMultiplier,
-                    demandSpec.maxDemandMultiplier
-            );
+            boolean eom = endOfMonth != null ? endOfMonth : (anchor != null && anchor.getDayOfMonth() == anchor.lengthOfMonth());
+            BondTermSheet bond = new BondTermSheet(id, faceValue, couponRate, couponFrequencyPerYear, issueDate,
+                    maturityDate, dayCountBasis, businessDayConvention, firstCouponDate, eom);
+            DemandElasticitySpec spec = new DemandElasticitySpec(demandSpec.baselineDemandUnits, demandSpec.elasticity,
+                    demandSpec.minDemandMultiplier, demandSpec.maxDemandMultiplier);
             return new BondInput(bond, settlementDate, marketYield, spec);
         }
     }
